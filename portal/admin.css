@@ -1,0 +1,14 @@
+.adm{max-width:900px;margin:1rem auto;padding:0 1rem;display:flex;flex-direction:column;gap:1rem}
+.adm[hidden]{display:none}
+.panel{border-radius:var(--r);padding:1rem 1.2rem}
+.panel h2{margin:0 0 .7rem;font-family:var(--fd);font-size:1.05rem}
+.panel input,.panel select{font:inherit;color:var(--fg);background:var(--glass);border:1px solid var(--bd);border-radius:10px;padding:.55rem .7rem;min-height:40px;max-width:100%}
+.panel option{color:#000}
+.panel form,.frow{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.abtn{font:inherit;font-size:.9rem;color:var(--fg);background:var(--glass);border:1px solid var(--bd);border-radius:10px;padding:.5rem .9rem;min-height:40px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.abtn.p{background:var(--ac);color:var(--ink);border-color:var(--ac);font-weight:700}
+.abtn.d{border-color:#f87171;color:#f87171}
+.irow{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.6rem 0;border-top:1px solid var(--bd)}
+.irow b{flex:1 1 200px}
+.irow input{flex:1 1 140px}
+.msg{color:var(--mut);margin:.5rem 0 0}

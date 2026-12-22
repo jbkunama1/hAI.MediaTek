@@ -1,0 +1,50 @@
+services:
+  mediatek-portal:
+    image: ghcr.io/jbkunama1/hai-mediatek:${IMAGE_TAG:-latest}
+    container_name: mediatek-portal
+    restart: unless-stopped
+    ports:
+      - "${PORTAL_PORT:-8181}:8080"
+    networks:
+      - highfishNetwork
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      TMDB_LANGUAGE: ${TMDB_LANGUAGE:-de-DE}
+      TMDB_REGION: ${TMDB_REGION:-DE}
+      EPG_URL: ${EPG_URL:-}
+      EPG_REFRESH_H: ${EPG_REFRESH_H:-6}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+    volumes:
+      - mediatek-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+          cpus: "0.50"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=2)"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  mediatek-data:
+
+networks:
+  highfishNetwork:
+    external: true

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang='de' data-theme='ocean'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>
+<meta name='theme-color' content='#07131f'>
+<meta name='robots' content='noindex'>
+<title>MediaTek Admin</title>
+<link rel='stylesheet' href='style.css'>
+<link rel='stylesheet' href='extra.css'>
+<link rel='stylesheet' href='admin.css'>
+<script src='theme.js' defer></script>
+<script src='admin.js' defer></script>
+</head>
+<body>
+<div class='bg' aria-hidden='true'><i></i><i></i><i></i></div>
+<header class='glass top'><a class='brand' href='./'><span class='logo'>🎬</span><span>MediaTek Admin</span></a><button id='logout' class='abtn' type='button' hidden>Abmelden</button></header>
+<main class='adm'>
+<section id='login' class='glass panel'><h2>Anmelden</h2><form id='lf'><input id='pw' type='password' autocomplete='current-password' placeholder='Admin-Passwort' required><button class='abtn p' type='submit'>Login</button></form><p id='lmsg' class='msg'></p></section>
+<div id='app' class='adm' hidden>
+<section class='glass panel'><h2>Titel per TMDB hinzufuegen</h2><form id='tf'><input id='tq' type='search' placeholder='Titel suchen' required><button class='abtn p' type='submit'>Suchen</button></form><div id='tres'></div><p id='tmsg' class='msg'></p></section>
+<section class='glass panel'><h2>Manuell hinzufuegen</h2><form id='mf'><input id='mt' placeholder='Titel' required maxlength='80'><select id='mty'><option value='movie'>Film</option><option value='tv'>Serie</option></select><input id='my' placeholder='Jahr' maxlength='4' size='5'><button class='abtn p' type='submit'>Hinzufuegen</button></form></section>
+<section class='glass panel'><h2>Sammlung (<span id='cnt'>0</span>)</h2><div id='list'></div></section>
+<section class='glass panel'><h2>Einstellungen</h2><form id='sf'><input id='st' placeholder='Seitentitel' maxlength='60'><input id='sl' placeholder='Untertitel' maxlength='300'><select id='sth'></select><button class='abtn p' type='submit'>Speichern</button></form><p id='smsg' class='msg'></p></section>
+<section class='glass panel'><h2>Backup</h2><div class='frow'><a class='abtn' href='/api/admin/export/json'>Export JSON</a><a class='abtn' href='/api/admin/export/db'>Export DB</a><label class='abtn'>Import JSON (merge)<input id='imp' type='file' accept='application/json' hidden></label></div><p id='bmsg' class='msg'></p></section>
+</div>
+</main>
+</body>
+</html>

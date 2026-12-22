@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang='de' data-theme='ocean'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>
+<meta name='theme-color' content='#07131f'>
+<meta name='description' content='hAI.MediaTek - Filme und Serien sammeln, suchen und finden.'>
+<title>hAI.MediaTek</title>
+<link rel='stylesheet' href='style.css'>
+<link rel='stylesheet' href='extra.css'>
+<script src='theme.js' defer></script>
+<script src='app.js' defer></script>
+</head>
+<body>
+<div class='bg' aria-hidden='true'><i></i><i></i><i></i></div>
+<header class='glass top'>
+  <a class='brand' href='./'><span class='logo'>🎬</span><span id='brand'>hAI.MediaTek</span></a>
+  <nav id='themes' class='themes' aria-label='Theme waehlen'></nav>
+</header>
+<section class='hero'>
+  <p class='kicker' id='kicker'>Mediathek</p>
+  <h1>Filme &amp; Serien, <em>gesammelt</em>.</h1>
+  <p class='lead' id='lead'>Alles, was du noch schauen willst, an einem Ort - mit Postern, Infos, Anbieter-Suche und EPG.</p>
+  <div id='stats' class='stats'></div>
+</section>
+<section class='tools'>
+  <div id='modes' class='modes' role='group' aria-label='Bereich'></div>
+  <input id='q' class='glass' type='search' placeholder='In der Sammlung suchen...' aria-label='Suche' autocomplete='off'>
+  <div id='chips' class='chips' role='group' aria-label='Status-Filter'></div>
+  <div id='types' class='chips' role='group' aria-label='Typ-Filter'></div>
+</section>
+<main>
+  <div id='grid' class='grid posters'></div>
+  <p id='empty' class='glass note' hidden>Nichts gefunden.</p>
+</main>
+<footer class='glass foot'><span>© hAI.MediaTek</span><span>Daten und Poster: TMDB. Verfuegbarkeit: JustWatch via TMDB. Nicht von TMDB zertifiziert.</span></footer>
+</body>
+</html>

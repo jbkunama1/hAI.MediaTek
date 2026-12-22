@@ -1,0 +1,64 @@
+(async()=>{
+const $=id=>document.getElementById(id);
+const grid=$('grid'),empty=$('empty'),q=$('q'),chipsEl=$('chips'),typesEl=$('types'),modesEl=$('modes'),themesEl=$('themes'),statsEl=$('stats');
+const root=document.documentElement,KEY='media-theme',IMG='https://image.tmdb.org/t/p/w342';
+const ST={want:'Will ich sehen',watching:'Schaue ich',seen:'Gesehen'},TY={movie:'Film',tv:'Serie'};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
+const safeUrl=u=>{try{return new URL(u).protocol==='https:'?u:null}catch(e){return null}};
+const poster=p=>{if(typeof p!=='string'||!p)return null;if(/^[/][A-Za-z0-9_.-]+[.](jpg|jpeg|png|webp)$/i.test(p))return IMG+p;return safeUrl(p)};
+const link=(cls,label,href)=>{const a=el('a',cls,label);a.href=href;a.rel='noopener noreferrer';a.target='_blank';return a};
+const jget=async u=>{const r=await fetch(u,{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Fehler '+r.status));return j};
+let data={settings:{},themes:[],items:[],config:{}};
+try{data=await jget('/api/public')}catch(e){}
+const S=data.settings||{},themes=data.themes||[],cfg=data.config||{};let items=data.items||[];
+let csrf=null;try{const r=await fetch('/api/admin/state',{cache:'no-store'});if(r.ok)csrf=(await r.json()).csrf}catch(e){}
+SG.applySettings(root,S);
+if(S.siteTitle){$('brand').textContent=S.siteTitle;document.title=S.siteTitle}
+if(typeof S.kicker==='string')$('kicker').textContent=S.kicker;
+if(typeof S.lead==='string')$('lead').textContent=S.lead;
+function setTheme(id,persist){const t=themes.find(x=>x.id===id)||themes.find(x=>x.id===S.defaultTheme)||themes[0];if(!t)return;SG.applyTheme(root,t);if(persist){try{localStorage.setItem(KEY,t.id)}catch(e){}}themesEl.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===t.id)))}
+themesEl.hidden=S.themeSwitcher===false;
+for(const t of themes){const b=el('button');b.type='button';b.dataset.t=t.id;b.title=t.label;b.setAttribute('aria-label','Theme '+t.label);b.style.setProperty('--c',SG.swatch(t));b.addEventListener('click',()=>setTheme(t.id,true));themesEl.append(b)}
+let saved=null;try{saved=localStorage.getItem(KEY)}catch(e){}
+setTheme(S.themeSwitcher===false?S.defaultTheme:(saved||S.defaultTheme),false);
+const stat=(n,l)=>{const d=el('div','stat');d.append(el('b',null,String(n)),el('span',null,l));return d};
+function stats(){statsEl.replaceChildren(stat(items.length,'Titel'),stat(items.filter(i=>i.status==='want').length,'Will ich sehen'),stat(items.filter(i=>i.status==='seen').length,'Gesehen'))}
+let mode='coll',status='',type='',timer=null;
+const MODES=[['coll','Sammlung'],['tmdb','Film/Serie finden'],['epg','EPG']];
+const PLACE={coll:'In der Sammlung suchen...',tmdb:'Titel suchen (z.B. Dune)...',epg:'Wann laeuft...? (TV-Programm)'};
+function renderModes(){modesEl.replaceChildren();for(const [m,l] of MODES){const b=el('button',null,l);b.type='button';b.setAttribute('aria-pressed',String(m===mode));b.addEventListener('click',()=>{q.value='';setMode(m)});modesEl.append(b)}}
+function renderChips(){chipsEl.replaceChildren();for(const [k,l] of [['','Alle'],...Object.entries(ST)]){const b=el('button',null,l);b.type='button';b.setAttribute('aria-pressed',String(k===status));b.addEventListener('click',()=>{status=k;renderChips();go()});chipsEl.append(b)}
+typesEl.replaceChildren();for(const [k,l] of [['','Alle Typen'],['movie','Filme'],['tv','Serien']]){const b=el('button',null,l);b.type='button';b.setAttribute('aria-pressed',String(k===type));b.addEventListener('click',()=>{type=k;renderChips();go()});typesEl.append(b)}}
+function setMode(m){mode=m;renderModes();q.placeholder=PLACE[m];chipsEl.hidden=m!=='coll';typesEl.hidden=m==='epg';go()}
+function note(t){grid.replaceChildren();empty.textContent=t;empty.hidden=false}
+const fmt=s=>new Date(s*1000).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+async function providers(i,box){box.hidden=false;box.replaceChildren(el('small',null,'Lade...'));try{const d=await jget('/api/tmdb/providers?type='+i.type+'&id='+i.tmdbId);box.replaceChildren();let any=false;for(const [l,a] of [['Stream',d.flatrate],['Gratis (Werbung)',d.ads],['Leihen',d.rent],['Kaufen',d.buy]]){if(a&&a.length){any=true;const r=el('div');r.append(el('b',null,l+': '),document.createTextNode(a.join(', ')));box.append(r)}}if(!any)box.append(el('small',null,'Keine Anbieter in '+d.region+' gefunden.'));const u=safeUrl(d.link);if(u)box.append(link(null,'Details bei TMDB / JustWatch',u))}catch(e){box.replaceChildren(el('small',null,e.message))}}
+async function add(i,a){a.textContent='...';try{const r=await fetch('/api/admin/items',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({type:i.type,tmdbId:i.tmdbId,status:'want'})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Fehler');items.unshift(j.item);a.textContent='✓ Gemerkt';stats()}catch(e){a.textContent=e.message}}
+function card(i,n,fromSearch){
+  const c=el('article','card mcard glass');c.style.setProperty('--i',String(Math.min(n,12)));
+  const p=poster(i.poster);
+  if(p){const im=el('img');im.loading='lazy';im.decoding='async';im.referrerPolicy='no-referrer';im.alt='Poster '+i.title;im.src=p;c.append(im)}else c.append(el('div','ph','🎬'));
+  const b=el('div','b');b.append(el('h2',null,i.title+(i.year?' ('+i.year+')':'')));
+  const meta=el('div','meta');meta.append(el('span','pill',TY[i.type]||i.type));
+  if(i.status&&ST[i.status])meta.append(el('span','pill st',ST[i.status]));
+  if(i.rating)meta.append(el('span','pill','★ '+i.rating));
+  for(const g of (i.genres||[]).slice(0,2))meta.append(el('span','pill',g));
+  b.append(meta,el('p',null,(i.overview||'').slice(0,160)));
+  const prov=el('div','prov');prov.hidden=true;const bt=el('div','btns');
+  if(i.tmdbId){const w=el('a',null,'Wo schauen?');w.href='#';w.addEventListener('click',e=>{e.preventDefault();providers(i,prov)});bt.append(w)}
+  const ep=el('a',null,'📺 EPG');ep.href='#';ep.addEventListener('click',e=>{e.preventDefault();q.value=i.title;setMode('epg')});bt.append(ep);
+  if(fromSearch&&csrf&&!items.some(x=>x.tmdbId===i.tmdbId&&x.type===i.type)){const a=el('a','p','+ Merken');a.href='#';a.addEventListener('click',e=>{e.preventDefault();add(i,a)});bt.append(a)}
+  b.append(prov,bt);c.append(b);return c}
+function renderColl(){const s=q.value.toLowerCase().trim();grid.replaceChildren();grid.className='grid posters';
+  const list=items.filter(i=>(!status||i.status===status)&&(!type||i.type===type)&&[i.title,i.overview,(i.genres||[]).join(' '),i.year,i.note].join(' ').toLowerCase().includes(s));
+  empty.textContent='Nichts gefunden.';empty.hidden=list.length>0;list.forEach((i,n)=>grid.append(card(i,n,false)))}
+async function remote(){const s=q.value.trim();grid.className=mode==='epg'?'list':'grid posters';
+  if(mode==='tmdb'){if(!cfg.tmdb)return note('TMDB ist nicht konfiguriert (TMDB_API_KEY fehlt).');if(s.length<2)return note('Titel eingeben...');
+    try{const d=await jget('/api/tmdb/search?q='+encodeURIComponent(s)+(type?'&type='+type:''));if(q.value.trim()!==s)return;grid.replaceChildren();empty.hidden=d.results.length>0;empty.textContent='Keine Treffer.';d.results.forEach((r,n)=>grid.append(card(r,n,true)))}catch(e){note(e.message)}return}
+  if(!cfg.epg)return note('EPG ist nicht konfiguriert (EPG_URL fehlt).');if(s.length<2)return note('Titel oder Sendung eingeben...');
+  try{const d=await jget('/api/epg/search?q='+encodeURIComponent(s));if(q.value.trim()!==s)return;grid.replaceChildren();empty.hidden=d.results.length>0;empty.textContent='Nichts im Programm gefunden.';
+    for(const r of d.results){const row=el('article','row glass');const t=el('div','rt');t.append(el('b',null,r.title),el('span','pill',r.channel));row.append(t,el('small',null,fmt(r.start)+' - '+fmt(r.stop)+(r.start*1000<=Date.now()?'  (laeuft jetzt)':'')));if(r.desc)row.append(el('p',null,r.desc));grid.append(row)}}catch(e){note(e.message)}}
+function go(){clearTimeout(timer);if(mode==='coll'){renderColl();return}timer=setTimeout(remote,350)}
+q.addEventListener('input',go);
+renderChips();stats();setMode('coll');
+})();

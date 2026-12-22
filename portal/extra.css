@@ -1,0 +1,21 @@
+.noanim *{animation:none!important;transition:none!important}
+.noanim .card{opacity:1;transform:none}
+.themes[hidden]{display:none}
+.themes button{background:var(--c)}
+.card,.stat,.note,.foot{border-radius:var(--r)}
+.grid.posters{grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr))}
+.mcard img,.mcard .ph{aspect-ratio:2/3}
+.mcard h2{font-size:.98rem}
+.mcard .b{padding:.8rem .9rem .9rem}
+.mcard .btns a{flex:1 1 100%;min-height:40px;padding:.5rem .4rem;font-size:.82rem}
+.prov{font-size:.82rem;color:var(--mut);display:flex;flex-direction:column;gap:.25rem}
+.prov[hidden]{display:none}
+.prov a{color:var(--ac)}
+.modes{display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center}
+.modes button{font:inherit;font-size:.9rem;color:var(--fg);background:var(--glass);border:1px solid var(--bd);border-radius:999px;padding:.55rem 1.1rem;min-height:44px;cursor:pointer}
+.modes button[aria-pressed=true]{background:var(--ac);color:var(--ink);border-color:var(--ac);font-weight:700}
+.list{display:flex;flex-direction:column;gap:.7rem}
+.row{border-radius:var(--r);padding:.8rem 1rem;display:flex;flex-direction:column;gap:.3rem}
+.row .rt{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.row p{margin:0;color:var(--mut);font-size:.88rem}
+.row small{color:var(--ac)}
