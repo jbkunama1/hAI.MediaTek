@@ -46,27 +46,27 @@ function whereText(d){const p=[];
   if(d.rent.length)p.push('Leihen: '+d.rent.join(', '));
   if(d.buy.length)p.push('Kaufen: '+d.buy.join(', '));
   return p.join(' | ')}
-const PK='mt-poster:',pend=new Map();let pbusy=false;
+const PK='mt-poster2:',pend=new Map();let pbusy=false;
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const posterKey=i=>PK+i.type+':'+i.title.toLowerCase()+':'+(i.year||'');
 function mkImg(i,path){const p=poster(path);if(!p)return null;const im=el('img');im.loading='lazy';im.decoding='async';im.referrerPolicy='no-referrer';im.alt='Poster '+i.title;im.src=p;return im}
 async function findPoster(i){
+  const via=async t=>{const d=await jget('/api/tmdb/where?type='+i.type+(i.tmdbId?'&id='+i.tmdbId:'&title='+encodeURIComponent(t)+(/^[0-9]{4}$/.test(i.year||'')?'&year='+i.year:'')));return d.found&&d.poster?d.poster:null};
+  if(i.tmdbId)return await via(i.title);
   const m=i.title.match(/^(.*?)[ ]*[(]([^)]+)[)][ ]*$/);
   const qs=[m&&m[1].length>=2?m[1]:i.title];if(m&&m[2].length>=2)qs.push(m[2]);
-  for(const s of qs){const d=await jget('/api/tmdb/search?q='+encodeURIComponent(s)+'&type='+i.type);
-    const r=d.results.filter(x=>x.poster);const hit=r.find(x=>i.year&&x.year===i.year)||r[0];
-    if(hit)return hit.poster}
+  for(const s of qs){const p=await via(s);if(p)return p;await sleep(1500)}
   return null}
 async function pump(){if(pbusy)return;pbusy=true;
   while(pend.size){const [k,t]=pend.entries().next().value;
-    try{const p=await findPoster(t.i);lsSet(k,p||'-');pend.delete(k);
+    try{const p=await findPoster(t.i);lsSet(k,p||('-'+Date.now()));pend.delete(k);
       if(p){t.cbs.forEach(f=>f(p));if(csrf&&t.i.id){try{await api('PUT','/api/admin/items/'+encodeURIComponent(t.i.id),{poster:p});t.i.poster=p}catch(e){}}}}
     catch(e){if(/nicht konfiguriert/.test(e.message)){pend.clear();break}pend.delete(k);if(/Zu viele/.test(e.message))await sleep(20000)}
     await sleep(2000)}
   pbusy=false}
 function queuePoster(i,done){if(!cfg.tmdb)return;const k=posterKey(i),c=lsGet(k);
-  if(c){if(c!=='-')done(c);return}
+  if(c){if(c[0]!=='-'){done(c);return}if(Date.now()-Number(c.slice(1))<864e5)return}
   const t=pend.get(k);if(t){t.cbs.push(done);return}
   pend.set(k,{i,cbs:[done]});pump()}
 async function adopt(i,d,txt){const body={tmdbId:d.tmdbId,rating:d.rating,genres:d.genres||[]};
