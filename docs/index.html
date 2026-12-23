@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="de" data-theme="ocean">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07131f">
+<meta name="description" content="hAI.MediaTek - persoenliche Mediathek: Filme und Serien sammeln, Anbieter, Kino und TV-Check.">
+<title>🎬 hAI.MediaTek</title>
+<style>
+:root{--base:#07131f;--b1:#19c2c9;--b2:#2563eb;--b3:#0ea5a4;--fg:#e8f4f8;--mut:#8fb0c4;--ac:#19c2c9;--ink:#04222a;--glass:rgba(255,255,255,.07);--bd:rgba(255,255,255,.14);--r:18px}
+[data-theme=neon]{--base:#0a0614;--b1:#ff2bd6;--b2:#00e5ff;--b3:#7c3aed;--fg:#f5eaff;--mut:#b7a3d6;--ac:#00e5ff;--ink:#02222a}
+[data-theme=aurora]{--base:#06130f;--b1:#34d399;--b2:#38bdf8;--b3:#a78bfa;--fg:#e9fff6;--mut:#8fbfae;--ac:#34d399;--ink:#032016}
+[data-theme=sunset]{--base:#170a10;--b1:#fb7185;--b2:#f59e0b;--b3:#c026d3;--fg:#fff0ea;--mut:#d5a99a;--ac:#fb923c;--ink:#2a0f02}
+[data-theme=light]{--base:#eef3f8;--b1:#67e8f9;--b2:#a5b4fc;--b3:#f9a8d4;--fg:#0f2233;--mut:#52677a;--ac:#0e7490;--ink:#ffffff;--glass:rgba(255,255,255,.6);--bd:rgba(15,34,51,.14)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--base);color:var(--fg);line-height:1.55;overflow-x:hidden}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden}
+.bg i{position:absolute;width:55vmax;height:55vmax;border-radius:50%;filter:blur(90px);opacity:.35;animation:fl 22s ease-in-out infinite alternate}
+.bg i:nth-child(1){background:var(--b1);top:-20vmax;left:-15vmax}
+.bg i:nth-child(2){background:var(--b2);bottom:-25vmax;right:-15vmax;animation-delay:-8s}
+.bg i:nth-child(3){background:var(--b3);top:30vh;left:35vw;width:35vmax;height:35vmax;animation-delay:-14s}
+@keyframes fl{to{transform:translate(6vmax,5vmax) scale(1.15)}}
+@media(prefers-reduced-motion:reduce){.bg i{animation:none}html{scroll-behavior:auto}}
+.wrap{max-width:1040px;margin:0 auto;padding:0 1.2rem}
+header.top{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin:1rem auto;padding:.7rem 1.1rem;background:var(--glass);border:1px solid var(--bd);border-radius:var(--r);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);max-width:1040px}
+.brand{font-weight:800;font-size:1.15rem;color:var(--fg);text-decoration:none}
+.themes{display:flex;gap:.45rem}
+.themes button{width:26px;height:26px;border-radius:50%;border:2px solid var(--bd);cursor:pointer;padding:0}
+.themes button[aria-pressed=true]{outline:2px solid var(--ac);outline-offset:2px}
+.hero{text-align:center;padding:3.2rem 0 1.8rem}
+.kicker{color:var(--ac);font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:.8rem;margin:0}
+h1{font-size:clamp(2rem,6vw,3.6rem);line-height:1.1;margin:.4rem 0 .8rem}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--b1),var(--b2),var(--b3));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--mut);max-width:620px;margin:0 auto 1.4rem;font-size:1.08rem}
+.cta{display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:.4rem;min-height:46px;padding:.6rem 1.2rem;border-radius:999px;text-decoration:none;font-weight:700;color:var(--fg);background:var(--glass);border:1px solid var(--bd)}
+.btn.p{background:var(--ac);color:var(--ink);border-color:var(--ac)}
+.badges{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin:1.4rem 0 0}
+.badges span{font-size:.78rem;padding:.25rem .7rem;border-radius:999px;background:var(--glass);border:1px solid var(--bd);color:var(--mut)}
+h2{font-size:1.5rem;margin:2.6rem 0 1rem;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1rem}
+.card{background:var(--glass);border:1px solid var(--bd);border-radius:var(--r);padding:1.1rem 1.2rem;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.card .ic{font-size:1.8rem}
+.card h3{margin:.3rem 0 .3rem;font-size:1.05rem}
+.card p{margin:0;color:var(--mut);font-size:.92rem}
+.posters{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1rem}
+.poster{border-radius:14px;overflow:hidden;background:var(--glass);border:1px solid var(--bd)}
+.poster .img{aspect-ratio:2/3;display:grid;place-items:center;font-size:2.6rem;background:linear-gradient(160deg,var(--b1),var(--b2) 55%,var(--b3));color:#fff}
+.poster .t{padding:.6rem .7rem}
+.poster b{display:block;font-size:.92rem}
+.pill{display:inline-block;margin-top:.3rem;font-size:.72rem;padding:.12rem .55rem;border-radius:999px;background:var(--ac);color:var(--ink);font-weight:700}
+.note{text-align:center;color:var(--mut);font-size:.82rem;margin-top:.8rem}
+pre{background:rgba(0,0,0,.35);border:1px solid var(--bd);border-radius:14px;padding:1rem;overflow-x:auto;font-size:.88rem;color:#e8f4f8}
+[data-theme=light] pre{background:#0f2233}
+table{width:100%;border-collapse:collapse;font-size:.9rem;background:var(--glass);border:1px solid var(--bd);border-radius:14px;overflow:hidden}
+th,td{padding:.55rem .8rem;text-align:left;border-bottom:1px solid var(--bd)}
+th{color:var(--ac)}
+code{background:rgba(127,127,127,.2);padding:.1rem .35rem;border-radius:6px}
+footer{margin:3rem auto 2rem;text-align:center;color:var(--mut);font-size:.82rem}
+footer a{color:var(--ac)}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<header class="top">
+  <a class="brand" href="#">🎬 hAI.MediaTek</a>
+  <nav class="themes" id="themes" aria-label="Theme waehlen"></nav>
+</header>
+<main class="wrap">
+<section class="hero">
+  <p class="kicker">Mediathek zum Selbsthosten</p>
+  <h1>Filme &amp; Serien, <em>gesammelt</em>.</h1>
+  <p class="lead">Alles, was du noch schauen willst, an einem Ort &ndash; mit Postern, Infos und dem Knopf <b>&bdquo;Wo l&auml;uft es?&ldquo;</b>: Stream, Kino oder Fernsehen.</p>
+  <div class="cta">
+    <a class="btn p" href="https://github.com/jbkunama1/hAI.MediaTek">🐙 Zum Repo</a>
+    <a class="btn" href="#install">🐳 Installieren</a>
+    <a class="btn" href="#features">✨ Features</a>
+  </div>
+  <div class="badges">
+    <span>🐍 Python 3.13</span><span>🗄️ SQLite</span><span>🐳 amd64 + arm64</span><span>🎨 5 Themes</span><span>📱 Mobile-first</span><span>🔒 Gehärtet</span>
+  </div>
+</section>
+
+<h2>🍿 So sieht deine Sammlung aus</h2>
+<div class="posters">
+  <div class="poster"><div class="img">🎬</div><div class="t"><b>Beispiel-Film</b><span class="pill">Will ich sehen</span></div></div>
+  <div class="poster"><div class="img">📺</div><div class="t"><b>Beispiel-Serie</b><span class="pill">Schaue ich</span></div></div>
+  <div class="poster"><div class="img">🍿</div><div class="t"><b>Im Kino</b><span class="pill">Kinostart</span></div></div>
+  <div class="poster"><div class="img">✅</div><div class="t"><b>Gesehen</b><span class="pill">Gesehen</span></div></div>
+</div>
+<p class="note">Illustration. Die echte Mediathek l&auml;uft auf deinem eigenen Server (Port 8181).</p>
+
+<h2 id="features">✨ Features</h2>
+<div class="grid">
+  <div class="card"><div class="ic">🎞️</div><h3>Sammlung</h3><p>Filme und Serien mit Poster, Jahr, Genre, Bewertung und Status.</p></div>
+  <div class="card"><div class="ic">🔎</div><h3>Wo l&auml;uft es?</h3><p>Anbieter in Deutschland (Stream, Gratis, Leihen, Kaufen) und Kinostart &ndash; per TMDB und JustWatch.</p></div>
+  <div class="card"><div class="ic">📺</div><h3>L&auml;uft im TV?</h3><p>Durchsucht das EPG nach dem Titel und zeigt Datum, Uhrzeit und Sender.</p></div>
+  <div class="card"><div class="ic">🪄</div><h3>Abgleichen</h3><p>Notiz, Poster und Infos mit einem Klick &uuml;bernehmen &ndash; oder die ganze Sammlung abgleichen.</p></div>
+  <div class="card"><div class="ic">🛠️</div><h3>Admin</h3><p>Eintragen, bearbeiten, l&ouml;schen, Export als JSON und SQLite.</p></div>
+  <div class="card"><div class="ic">🎨</div><h3>5 Themes</h3><p>Ocean, Neon, Aurora, Sunset und Light &ndash; probier oben die Farbpunkte.</p></div>
+  <div class="card"><div class="ic">📱</div><h3>Mobile-first</h3><p>Responsives Raster mit gro&szlig;en Touch-Zielen.</p></div>
+  <div class="card"><div class="ic">🔒</div><h3>Sicher</h3><p>Strikte CSP, CSRF-Schutz, Login-Sperre, Non-Root und Read-only-Dateisystem.</p></div>
+</div>
+<p class="note">🚫 Kein Player, keine Streams &ndash; nur Hinweise, wo du etwas findest.</p>
+
+<h2 id="install">🐳 Installieren</h2>
+<pre>docker network create highfishNetwork
+docker compose pull
+docker compose up -d
+# danach: http://&lt;host&gt;:8181</pre>
+<p class="note">In Portainer: Stack aus dem GitHub-Repo, Compose-Pfad <code>docker-compose.yml</code>.</p>
+
+<h2>⚙️ Konfiguration</h2>
+<table>
+  <tr><th>Variable</th><th>Bedeutung</th></tr>
+  <tr><td><code>ADMIN_PASSWORD</code></td><td>Admin-Passwort (mind. 4 Zeichen)</td></tr>
+  <tr><td><code>TMDB_API_KEY</code></td><td>Suche, Poster, Anbieter, Kinostart</td></tr>
+  <tr><td><code>EPG_URL</code></td><td>Link auf eine XMLTV-Datei (optional)</td></tr>
+  <tr><td><code>TRUST_PROXY</code></td><td><code>1</code> hinter Reverse-Proxy</td></tr>
+  <tr><td><code>PORTAL_PORT</code></td><td>Host-Port, Standard 8181</td></tr>
+</table>
+</main>
+<footer>
+  <p>Daten und Poster: <a href="https://www.themoviedb.org/">TMDB</a>. Verf&uuml;gbarkeit: JustWatch via TMDB. Nicht von TMDB zertifiziert.</p>
+  <p>🦈 Teil der hAI-Familie &middot; <a href="https://github.com/jbkunama1/hAI.MediaTek">GitHub</a></p>
+</footer>
+<script>
+(function(){
+  var T=[['ocean','#19c2c9'],['neon','#ff2bd6'],['aurora','#34d399'],['sunset','#fb923c'],['light','#e8eef5']];
+  var nav=document.getElementById('themes'),root=document.documentElement,K='mediatek-pages-theme';
+  function set(id){root.setAttribute('data-theme',id);try{localStorage.setItem(K,id)}catch(e){}
+    nav.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.t===id))})}
+  T.forEach(function(t){var b=document.createElement('button');b.type='button';b.dataset.t=t[0];b.title=t[0];
+    b.setAttribute('aria-label','Theme '+t[0]);b.style.background=t[1];b.addEventListener('click',function(){set(t[0])});nav.appendChild(b)});
+  var s=null;try{s=localStorage.getItem(K)}catch(e){}
+  set(s||'ocean');
+})();
+</script>
+</body>
+</html>
