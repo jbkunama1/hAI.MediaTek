@@ -19,6 +19,7 @@ TMDB_KEY = os.environ.get('TMDB_API_KEY', '').strip()
 TMDB_LANG = os.environ.get('TMDB_LANGUAGE', 'de-DE')
 REGION = os.environ.get('TMDB_REGION', 'DE')
 EPG_URL = os.environ.get('EPG_URL', '').strip()
+EPG_UA = os.environ.get('EPG_USER_AGENT', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36').strip()
 EPG_HOURS = max(1, int(os.environ.get('EPG_REFRESH_H', '6')))
 EPG_MAX = int(os.environ.get('EPG_MAX_MB', '60')) * 1024 * 1024
 EPG_MAX_ITEMS = 150000
@@ -309,7 +310,8 @@ def xt(s):
 
 
 def epg_fetch():
-  req = urllib.request.Request(EPG_URL, headers={'User-Agent': UA['User-Agent']})
+  req = urllib.request.Request(EPG_URL, headers={'User-Agent': EPG_UA, 'Accept': 'application/xml,text/xml,application/gzip,*/*;q=0.8',
+                                                 'Accept-Encoding': 'identity'})
   with urllib.request.urlopen(req, timeout=90) as r:
     raw = r.read(EPG_MAX + 1)
   if len(raw) > EPG_MAX:
@@ -339,11 +341,16 @@ def epg_fetch():
 
 
 def epg_loop():
+  time.sleep(20)
   while True:
     wait = EPG_HOURS * 3600
     try:
       epg_fetch()
       EPG['error'] = ''
+    except urllib.error.HTTPError as e:
+      EPG['error'] = 'HTTP ' + str(e.code)
+      wait = 3600 if e.code in (403, 429) else 600
+      sys.stderr.write('EPG-Fehler HTTP %s (neuer Versuch in %d Min)\n' % (e.code, wait // 60))
     except Exception as e:
       EPG['error'] = type(e).__name__
       wait = 600
