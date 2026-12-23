@@ -8,7 +8,7 @@ Persoenliche Mediathek zum Sammeln: Filme und Serien, die du noch schauen willst
 - Poster, Beschreibung, Genre, Bewertung per TMDB
 - Suche in der Sammlung (Volltext, Status- und Typ-Filter)
 - TMDB-Suche: Wo gibt es den Titel? (Stream / Leihen / Kaufen / Gratis, Region per TMDB_REGION)
-- EPG-Suche: Wann laeuft ein Titel im TV? (XMLTV, Quelle per EPG_URL)
+- EPG-Suche: Wann laeuft ein Titel im TV? (XMLTV, Quelle per EPG_URL, Aktualisierung alle EPG_REFRESH_H Stunden, bei Fehler neuer Versuch nach 10 Minuten)
 - Admin: Titel hinzufuegen (TMDB oder manuell), Status und Notiz aendern, loeschen, Export und Import (JSON, DB)
 - 5 Themes (Ocean, Neon, Aurora, Sunset, Light), im Browser gespeichert
 
@@ -18,7 +18,7 @@ Persoenliche Mediathek zum Sammeln: Filme und Serien, die du noch schauen willst
 |---|---|---|
 | PORTAL_PORT | Host-Port | 8181 |
 | IMAGE_TAG | Image-Tag | latest |
-| ADMIN_PASSWORD | Admin-Passwort, mind. 12 Zeichen, sonst Admin aus | leer |
+| ADMIN_PASSWORD | Admin-Passwort, mind. 4 Zeichen, sonst Admin aus | leer |
 | TMDB_API_KEY | TMDB v3 API-Key oder v4 Read Access Token | leer |
 | TMDB_LANGUAGE | Sprache der Infos | de-DE |
 | TMDB_REGION | Region fuer Verfuegbarkeit | DE |
