@@ -32,6 +32,7 @@ UA = {'User-Agent': 'hAI.MediaTek/1.0', 'Accept': 'application/json'}
 
 ID_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,47}$')
 URL_RE = re.compile(r'^https://[A-Za-z0-9._~:/?#@!$&()*+,;=%-]{1,290}$')
+EPG_URL_RE = re.compile(r'^https?://[^\s]{4,}$')
 POSTER_RE = re.compile(r'^/[A-Za-z0-9_.-]{1,80}[.](jpg|jpeg|png|webp)$')
 STATUSES = ('want', 'watching', 'seen')
 
@@ -47,11 +48,14 @@ DEFAULT_SETTINGS = {
   'siteTitle': 'hAI.MediaTek', 'kicker': 'Mediathek',
   'lead': 'Alles, was du noch schauen willst, an einem Ort - mit Postern, Infos, Anbieter-Suche und EPG.',
   'defaultTheme': 'ocean', 'radius': 18, 'animations': True, 'themeSwitcher': True,
+  'epgEnabled': True, 'epgUrl': '',
 }
+PRIVATE_SETTINGS = ('epgUrl',)
 
 WLOCK = threading.Lock()
 RLOCK = threading.Lock()
 ELOCK = threading.Lock()
+EPG_WAKE = threading.Event()
 SESSIONS = {}
 FAILS = {}
 RL = {}
@@ -150,11 +154,16 @@ def v_settings(d, theme_ids, base):
     if not 4 <= r <= 32:
       raise VErr('radius: 4 bis 32')
     s['radius'] = r
-  for k in ('animations', 'themeSwitcher'):
+  for k in ('animations', 'themeSwitcher', 'epgEnabled'):
     if k in d:
       if not isinstance(d[k], bool):
         raise VErr(k + ': true/false erwartet')
       s[k] = d[k]
+  if 'epgUrl' in d:
+    u = v_str(d['epgUrl'], 'epgUrl', 500)
+    if u and not EPG_URL_RE.match(u):
+      raise VErr('epgUrl: Link mit http:// oder https:// erwartet')
+    s['epgUrl'] = u
   if 'defaultTheme' in d:
     s['defaultTheme'] = d['defaultTheme']
   if s['defaultTheme'] not in theme_ids:
@@ -178,7 +187,7 @@ def list_rows(c, table, desc=False):
   return out
 
 
-def get_settings(c):
+def get_settings(c, public=False):
   s = dict(DEFAULT_SETTINGS)
   for r in c.execute('SELECT key,value FROM settings'):
     if r['key'] in s:
@@ -186,6 +195,9 @@ def get_settings(c):
         s[r['key']] = json.loads(r['value'])
       except ValueError:
         pass
+  if public:
+    for k in PRIVATE_SETTINGS:
+      s.pop(k, None)
   return s
 
 
@@ -309,9 +321,25 @@ def xt(s):
   return t
 
 
-def epg_fetch():
-  req = urllib.request.Request(EPG_URL, headers={'User-Agent': EPG_UA, 'Accept': 'application/xml,text/xml,application/gzip,*/*;q=0.8',
-                                                 'Accept-Encoding': 'identity'})
+def epg_cfg():
+  c = db()
+  try:
+    s = get_settings(c)
+  finally:
+    c.close()
+  url = (s.get('epgUrl') or '').strip() or EPG_URL
+  return (bool(s.get('epgEnabled', True)) and bool(url)), url
+
+
+def epg_status():
+  with ELOCK:
+    n = len(EPG['items'])
+  return {'loaded': EPG['loaded'], 'error': EPG['error'], 'count': n, 'envUrl': bool(EPG_URL)}
+
+
+def epg_fetch(url):
+  req = urllib.request.Request(url, headers={'User-Agent': EPG_UA, 'Accept': 'application/xml,text/xml,application/gzip,*/*;q=0.8',
+                                             'Accept-Encoding': 'identity'})
   with urllib.request.urlopen(req, timeout=90) as r:
     raw = r.read(EPG_MAX + 1)
   if len(raw) > EPG_MAX:
@@ -343,9 +371,20 @@ def epg_fetch():
 def epg_loop():
   time.sleep(20)
   while True:
+    EPG_WAKE.clear()
+    try:
+      on, url = epg_cfg()
+    except Exception:
+      on, url = False, ''
+    if not on:
+      with ELOCK:
+        EPG['items'], EPG['channels'], EPG['loaded'] = [], {}, 0
+      EPG['error'] = ''
+      EPG_WAKE.wait(600)
+      continue
     wait = EPG_HOURS * 3600
     try:
-      epg_fetch()
+      epg_fetch(url)
       EPG['error'] = ''
     except urllib.error.HTTPError as e:
       EPG['error'] = 'HTTP ' + str(e.code)
@@ -355,7 +394,7 @@ def epg_loop():
       EPG['error'] = type(e).__name__
       wait = 600
       sys.stderr.write('EPG-Fehler (neuer Versuch in 10 Min): %r\n' % (e,))
-    time.sleep(wait)
+    EPG_WAKE.wait(wait)
 
 
 def epg_search(q):
@@ -572,8 +611,8 @@ class H(BaseHTTPRequestHandler):
       info['found'] = True
       return self.js(200, info)
     q = qs.get('q', '').strip()[:100]
-    if not EPG_URL:
-      raise UpErr(503, 'EPG ist nicht konfiguriert (EPG_URL fehlt)')
+    if not epg_cfg()[0]:
+      raise UpErr(503, 'EPG ist ausgeschaltet oder nicht konfiguriert')
     if len(q) < 2:
       return self.js(200, {'results': []})
     return self.js(200, {'results': epg_search(q)})
@@ -581,8 +620,8 @@ class H(BaseHTTPRequestHandler):
   def api(self, method, path):
     if method == 'GET' and path == '/api/public':
       c = db()
-      data = {'settings': get_settings(c), 'themes': list_rows(c, 'themes'), 'items': list_rows(c, 'items', True),
-              'config': {'tmdb': bool(TMDB_KEY), 'epg': bool(EPG_URL), 'epgLoaded': EPG['loaded'], 'region': REGION}}
+      data = {'settings': get_settings(c, True), 'themes': list_rows(c, 'themes'), 'items': list_rows(c, 'items', True),
+              'config': {'tmdb': bool(TMDB_KEY), 'epg': epg_cfg()[0], 'epgLoaded': EPG['loaded'], 'region': REGION}}
       c.close()
       return self.js(200, data)
     if method == 'GET' and path in ('/api/tmdb/search', '/api/tmdb/providers', '/api/tmdb/where', '/api/epg/search'):
@@ -606,7 +645,8 @@ class H(BaseHTTPRequestHandler):
       return self.js(200, {'ok': True}, {'Set-Cookie': 'mt_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict'})
     if sub == 'state' and method == 'GET':
       c = db()
-      data = {'settings': get_settings(c), 'themes': list_rows(c, 'themes'), 'items': list_rows(c, 'items', True), 'csrf': s['csrf']}
+      data = {'settings': get_settings(c), 'themes': list_rows(c, 'themes'), 'items': list_rows(c, 'items', True), 'csrf': s['csrf'],
+              'epg': epg_status()}
       c.close()
       return self.js(200, data)
     if sub == 'export/db' and method == 'GET':
@@ -618,8 +658,9 @@ class H(BaseHTTPRequestHandler):
                       {'Content-Disposition': 'attachment; filename="' + name + '"', 'Cache-Control': 'no-store'})
     if sub == 'export/json' and method == 'GET':
       c = db()
+      st = get_settings(c, True)
       data = {'schema': 1, 'exported': datetime.now(timezone.utc).isoformat(timespec='seconds'),
-              'settings': get_settings(c), 'items': list_rows(c, 'items', True)}
+              'settings': st, 'items': list_rows(c, 'items', True)}
       c.close()
       name = datetime.now().strftime('mediatek-%Y%m%d-%H%M%S.json')
       return self.js(200, data, {'Content-Disposition': 'attachment; filename="' + name + '"'})
@@ -644,10 +685,16 @@ class H(BaseHTTPRequestHandler):
     parts = sub.split('/')
     if sub == 'settings' and method == 'PUT':
       tids = set(t['id'] for t in list_rows(c, 'themes'))
-      s = v_settings(self.json_body(), tids, get_settings(c))
+      b = self.json_body()
+      s = v_settings(b, tids, get_settings(c))
       save_settings(c, s)
       c.commit()
+      if isinstance(b, dict) and ('epgEnabled' in b or 'epgUrl' in b):
+        EPG_WAKE.set()
       return self.js(200, {'settings': s})
+    if sub == 'epg/refresh' and method == 'POST':
+      EPG_WAKE.set()
+      return self.js(200, {'ok': True})
     if sub == 'items' and method == 'POST':
       b = self.json_body()
       if not isinstance(b, dict):
@@ -729,8 +776,7 @@ def main():
     print('Hinweis: Admin deaktiviert (ADMIN_PASSWORD fehlt oder < 4 Zeichen)', file=sys.stderr)
   if not TMDB_KEY:
     print('Hinweis: TMDB_API_KEY fehlt - Suche und Anbieter deaktiviert', file=sys.stderr)
-  if EPG_URL:
-    threading.Thread(target=epg_loop, daemon=True).start()
+  threading.Thread(target=epg_loop, daemon=True).start()
   srv = ThreadingHTTPServer(('0.0.0.0', PORT), H)
   srv.daemon_threads = True
   srv.serve_forever()
