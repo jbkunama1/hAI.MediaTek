@@ -60,6 +60,17 @@ async function where(i,box){box.hidden=false;box.replaceChildren(el('small',null
     const u=safeUrl(d.link);if(u)box.append(link(null,'Details bei TMDB / JustWatch',u));
     if(csrf&&i.id){const a=el('a','abtn p','Übernehmen (Notiz, Poster, Infos)');a.href='#';a.addEventListener('click',async e=>{e.preventDefault();a.textContent='...';try{await adopt(i,d,txt);a.textContent='✓ Übernommen';setTimeout(go,900)}catch(x){a.textContent=x.message}});box.append(a)}
   }catch(e){box.replaceChildren(el('small',null,e.message))}}
+function tvVariants(t){const m=t.match(/^(.*?)[ ]*[(]([^)]+)[)][ ]*$/);const v=[t];if(m){if(m[1].length>=2)v.push(m[1]);if(m[2].length>=2)v.push(m[2])}return [...new Set(v)].slice(0,3)}
+async function tvCheck(i,box){box.hidden=false;
+  if(!cfg.epg){box.replaceChildren(el('small',null,'EPG ist nicht konfiguriert (EPG_URL fehlt).'));return}
+  box.replaceChildren(el('small',null,'Suche im TV-Programm...'));
+  try{const seen=new Set(),res=[];
+    for(const v of tvVariants(i.title)){const d=await jget('/api/epg/search?q='+encodeURIComponent(v));for(const r of d.results){const k=r.channel+'|'+r.start;if(!seen.has(k)){seen.add(k);res.push(r)}}}
+    res.sort((a,b)=>a.start-b.start);box.replaceChildren();
+    if(!res.length){box.append(el('small',null,'Aktuell nicht im TV-Programm (nächste 7 Tage).'));return}
+    for(const r of res.slice(0,6)){const d=el('div');d.append(el('b',null,fmt(r.start)+': '),document.createTextNode(r.title+' · '+r.channel+(r.start*1000<=Date.now()?' (läuft jetzt)':'')));box.append(d)}
+    if(res.length>6)box.append(el('small',null,'+ '+(res.length-6)+' weitere Termine'))
+  }catch(e){box.replaceChildren(el('small',null,e.message))}}
 async function syncAll(btn){if(!confirm('Alle Einträge mit TMDB abgleichen? Notiz, Poster und Infos werden ergänzt (ca. 2 Sekunden pro Titel).'))return;btn.disabled=true;let n=0,ok=0;
   for(const i of items.slice()){n++;btn.textContent='Abgleich '+n+'/'+items.length+'...';
     try{const d=await jget('/api/tmdb/where?'+qsFor(i));if(d.found&&!(i.year&&d.year&&i.year!==d.year)){await adopt(i,d,whereText(d));ok++}}catch(e){if(/Zu viele|nicht konfiguriert/.test(e.message)){if(/nicht konfiguriert/.test(e.message)){alert(e.message);break}await sleep(30000)}}
@@ -94,13 +105,13 @@ function card(i,n,fromSearch){
   for(const g of (i.genres||[]).slice(0,2))meta.append(el('span','pill',g));
   b.append(meta,el('p',null,(i.overview||'').slice(0,160)));
   if(i.note&&!fromSearch)b.append(el('p',null,'📝 '+i.note));
-  const prov=el('div','prov');prov.hidden=true;const bt=el('div','btns');
+  const prov=el('div','prov');prov.hidden=true;const tv=el('div','prov');tv.hidden=true;const bt=el('div','btns');
   const w=el('a',null,'🔎 Wo läuft es?');w.href='#';w.addEventListener('click',e=>{e.preventDefault();where(i,prov)});bt.append(w);
-  const ep=el('a',null,'📺 EPG');ep.href='#';ep.addEventListener('click',e=>{e.preventDefault();q.value=i.title;setMode('epg')});bt.append(ep);
+  const ep=el('a',null,'📺 Läuft im TV?');ep.href='#';ep.addEventListener('click',e=>{e.preventDefault();tvCheck(i,tv)});bt.append(ep);
   if(fromSearch&&csrf&&!items.some(x=>x.tmdbId===i.tmdbId&&x.type===i.type)){const a=el('a','p','+ Merken');a.href='#';a.addEventListener('click',e=>{e.preventDefault();add(i,a)});bt.append(a)}
   if(csrf&&!fromSearch){const ed=el('a',null,'✎ Bearbeiten');ed.href='#';ed.addEventListener('click',e=>{e.preventDefault();editor(i)});
     const de=el('a','d','🗑 Löschen');de.href='#';de.addEventListener('click',async e=>{e.preventDefault();if(!confirm('Wirklich löschen: '+i.title+'?'))return;try{await api('DELETE','/api/admin/items/'+encodeURIComponent(i.id));items=items.filter(x=>x.id!==i.id);stats();go()}catch(x){alert(x.message)}});bt.append(ed,de)}
-  b.append(prov,bt);c.append(b);return c}
+  b.append(prov,tv,bt);c.append(b);return c}
 function renderColl(){const s=q.value.toLowerCase().trim();grid.replaceChildren();grid.className='grid posters';
   const list=items.filter(i=>(!status||i.status===status)&&(!type||i.type===type)&&[i.title,i.overview,(i.genres||[]).join(' '),i.year,i.note].join(' ').toLowerCase().includes(s));
   empty.textContent='Nichts gefunden.';empty.hidden=list.length>0;list.forEach((i,n)=>grid.append(card(i,n,false)))}
