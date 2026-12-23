@@ -8,14 +8,17 @@ const safeUrl=u=>{try{return new URL(u).protocol==='https:'?u:null}catch(e){retu
 const poster=p=>{if(typeof p!=='string'||!p)return null;if(/^[/][A-Za-z0-9_.-]+[.](jpg|jpeg|png|webp)$/i.test(p))return IMG+p;return safeUrl(p)};
 const link=(cls,label,href)=>{const a=el('a',cls,label);a.href=href;a.rel='noopener noreferrer';a.target='_blank';return a};
 const jget=async u=>{const r=await fetch(u,{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Fehler '+r.status));return j};
+let csrf=null;
+const api=async(m,u,b)=>{const o={method:m,headers:{'X-CSRF-Token':csrf||''}};if(b!==undefined){o.headers['Content-Type']='application/json';o.body=JSON.stringify(b)}const r=await fetch(u,o);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Fehler '+r.status));return j};
 let data={settings:{},themes:[],items:[],config:{}};
 try{data=await jget('/api/public')}catch(e){}
 const S=data.settings||{},themes=data.themes||[],cfg=data.config||{};let items=data.items||[];
-let csrf=null;try{const r=await fetch('/api/admin/state',{cache:'no-store'});if(r.ok)csrf=(await r.json()).csrf}catch(e){}
+try{const r=await fetch('/api/admin/state',{cache:'no-store'});if(r.ok)csrf=(await r.json()).csrf}catch(e){}
 SG.applySettings(root,S);
 if(S.siteTitle){$('brand').textContent=S.siteTitle;document.title=S.siteTitle}
 if(typeof S.kicker==='string')$('kicker').textContent=S.kicker;
 if(typeof S.lead==='string')$('lead').textContent=S.lead;
+if(csrf){$('admlink').textContent='⚙ Admin (angemeldet)';const nb=$('newbtn');nb.hidden=false;nb.addEventListener('click',()=>editor(null))}
 function setTheme(id,persist){const t=themes.find(x=>x.id===id)||themes.find(x=>x.id===S.defaultTheme)||themes[0];if(!t)return;SG.applyTheme(root,t);if(persist){try{localStorage.setItem(KEY,t.id)}catch(e){}}themesEl.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===t.id)))}
 themesEl.hidden=S.themeSwitcher===false;
 for(const t of themes){const b=el('button');b.type='button';b.dataset.t=t.id;b.title=t.label;b.setAttribute('aria-label','Theme '+t.label);b.style.setProperty('--c',SG.swatch(t));b.addEventListener('click',()=>setTheme(t.id,true));themesEl.append(b)}
@@ -33,7 +36,24 @@ function setMode(m){mode=m;renderModes();q.placeholder=PLACE[m];chipsEl.hidden=m
 function note(t){grid.replaceChildren();empty.textContent=t;empty.hidden=false}
 const fmt=s=>new Date(s*1000).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 async function providers(i,box){box.hidden=false;box.replaceChildren(el('small',null,'Lade...'));try{const d=await jget('/api/tmdb/providers?type='+i.type+'&id='+i.tmdbId);box.replaceChildren();let any=false;for(const [l,a] of [['Stream',d.flatrate],['Gratis (Werbung)',d.ads],['Leihen',d.rent],['Kaufen',d.buy]]){if(a&&a.length){any=true;const r=el('div');r.append(el('b',null,l+': '),document.createTextNode(a.join(', ')));box.append(r)}}if(!any)box.append(el('small',null,'Keine Anbieter in '+d.region+' gefunden.'));const u=safeUrl(d.link);if(u)box.append(link(null,'Details bei TMDB / JustWatch',u))}catch(e){box.replaceChildren(el('small',null,e.message))}}
-async function add(i,a){a.textContent='...';try{const r=await fetch('/api/admin/items',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({type:i.type,tmdbId:i.tmdbId,status:'want'})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Fehler');items.unshift(j.item);a.textContent='✓ Gemerkt';stats()}catch(e){a.textContent=e.message}}
+async function add(i,a){a.textContent='...';try{const j=await api('POST','/api/admin/items',{type:i.type,tmdbId:i.tmdbId,status:'want'});items.unshift(j.item);a.textContent='✓ Gemerkt';stats()}catch(e){a.textContent=e.message}}
+function editor(i){const box=$('editor');box.replaceChildren();box.hidden=false;
+  const f=el('form','glass panel2');f.append(el('h2',null,i?'Eintrag bearbeiten':'Neuer Eintrag'));
+  const fld=(label,node)=>{const l=el('label','fld');l.append(el('span',null,label),node);f.append(l);return node};
+  const t=fld('Titel',el('input'));t.required=true;t.maxLength=120;t.value=i?i.title:'';
+  const ty=fld('Typ',el('select'));for(const [k,l] of Object.entries(TY)){const o=el('option',null,l);o.value=k;ty.append(o)}ty.value=i?i.type:'movie';
+  const y=fld('Jahr',el('input'));y.maxLength=4;y.value=(i&&i.year)||'';
+  const s=fld('Status',el('select'));for(const [k,l] of Object.entries(ST)){const o=el('option',null,l);o.value=k;s.append(o)}s.value=i?i.status:'want';
+  const p=fld('Poster (https-Link oder TMDB-Pfad wie /abc.jpg)',el('input'));p.maxLength=300;p.value=(i&&i.poster)||'';
+  const o=fld('Beschreibung',el('textarea'));o.maxLength=600;o.rows=3;o.value=(i&&i.overview)||'';
+  const n=fld('Notiz (z.B. wo es laeuft)',el('input'));n.maxLength=200;n.value=(i&&i.note)||'';
+  const msg=el('p','msg');const row=el('div','btns');
+  const ok=el('button','abtn p','Speichern');ok.type='submit';const no=el('button','abtn','Abbrechen');no.type='button';
+  const close=()=>{box.hidden=true;box.replaceChildren()};no.addEventListener('click',close);
+  row.append(ok,no);f.append(msg,row);box.append(f);
+  f.addEventListener('submit',async e=>{e.preventDefault();const body={type:ty.value,title:t.value,year:y.value,status:s.value,poster:p.value,overview:o.value,note:n.value};
+    try{if(i){await api('PUT','/api/admin/items/'+encodeURIComponent(i.id),body);Object.assign(i,body)}else{const j=await api('POST','/api/admin/items',body);items.unshift(j.item)}close();stats();go()}catch(x){msg.textContent=x.message}});
+  f.scrollIntoView({behavior:'smooth'});t.focus()}
 function card(i,n,fromSearch){
   const c=el('article','card mcard glass');c.style.setProperty('--i',String(Math.min(n,12)));
   const p=poster(i.poster);
@@ -44,10 +64,13 @@ function card(i,n,fromSearch){
   if(i.rating)meta.append(el('span','pill','★ '+i.rating));
   for(const g of (i.genres||[]).slice(0,2))meta.append(el('span','pill',g));
   b.append(meta,el('p',null,(i.overview||'').slice(0,160)));
+  if(i.note&&!fromSearch)b.append(el('p',null,'📝 '+i.note));
   const prov=el('div','prov');prov.hidden=true;const bt=el('div','btns');
   if(i.tmdbId){const w=el('a',null,'Wo schauen?');w.href='#';w.addEventListener('click',e=>{e.preventDefault();providers(i,prov)});bt.append(w)}
   const ep=el('a',null,'📺 EPG');ep.href='#';ep.addEventListener('click',e=>{e.preventDefault();q.value=i.title;setMode('epg')});bt.append(ep);
   if(fromSearch&&csrf&&!items.some(x=>x.tmdbId===i.tmdbId&&x.type===i.type)){const a=el('a','p','+ Merken');a.href='#';a.addEventListener('click',e=>{e.preventDefault();add(i,a)});bt.append(a)}
+  if(csrf&&!fromSearch){const ed=el('a',null,'✎ Bearbeiten');ed.href='#';ed.addEventListener('click',e=>{e.preventDefault();editor(i)});
+    const de=el('a','d','🗑 Löschen');de.href='#';de.addEventListener('click',async e=>{e.preventDefault();if(!confirm('Wirklich löschen: '+i.title+'?'))return;try{await api('DELETE','/api/admin/items/'+encodeURIComponent(i.id));items=items.filter(x=>x.id!==i.id);stats();go()}catch(x){alert(x.message)}});bt.append(ed,de)}
   b.append(prov,bt);c.append(b);return c}
 function renderColl(){const s=q.value.toLowerCase().trim();grid.replaceChildren();grid.className='grid posters';
   const list=items.filter(i=>(!status||i.status===status)&&(!type||i.type===type)&&[i.title,i.overview,(i.genres||[]).join(' '),i.year,i.note].join(' ').toLowerCase().includes(s));

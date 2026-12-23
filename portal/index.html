@@ -15,7 +15,7 @@
 <div class='bg' aria-hidden='true'><i></i><i></i><i></i></div>
 <header class='glass top'>
   <a class='brand' href='./'><span class='logo'>🎬</span><span id='brand'>hAI.MediaTek</span></a>
-  <nav id='themes' class='themes' aria-label='Theme waehlen'></nav>
+  <div class='right'><nav id='themes' class='themes' aria-label='Theme waehlen'></nav><a class='admlink' id='admlink' href='admin'>⚙ Admin</a></div>
 </header>
 <section class='hero'>
   <p class='kicker' id='kicker'>Mediathek</p>
@@ -28,11 +28,13 @@
   <input id='q' class='glass' type='search' placeholder='In der Sammlung suchen...' aria-label='Suche' autocomplete='off'>
   <div id='chips' class='chips' role='group' aria-label='Status-Filter'></div>
   <div id='types' class='chips' role='group' aria-label='Typ-Filter'></div>
+  <button id='newbtn' class='abtn p' type='button' hidden>+ Neu eintragen</button>
 </section>
 <main>
+  <div id='editor' hidden></div>
   <div id='grid' class='grid posters'></div>
   <p id='empty' class='glass note' hidden>Nichts gefunden.</p>
 </main>
-<footer class='glass foot'><span>© hAI.MediaTek</span><span>Daten und Poster: TMDB. Verfuegbarkeit: JustWatch via TMDB. Nicht von TMDB zertifiziert.</span></footer>
+<footer class='glass foot'><span>© hAI.MediaTek · <a class='flink' href='admin'>Admin</a></span><span>Daten und Poster: TMDB. Verfuegbarkeit: JustWatch via TMDB. Nicht von TMDB zertifiziert.</span></footer>
 </body>
 </html>

@@ -625,7 +625,7 @@ class H(BaseHTTPRequestHandler):
         cur, b = json.loads(row['data']), self.json_body()
         if not isinstance(b, dict):
           raise VErr('Objekt erwartet')
-        for k in ('status', 'note'):
+        for k in ('status', 'note', 'title', 'type', 'year', 'overview', 'poster'):
           if k in b:
             cur[k] = b[k]
         cur = v_item(cur)
