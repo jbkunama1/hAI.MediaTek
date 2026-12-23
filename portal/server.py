@@ -25,7 +25,7 @@ EPG_MAX_ITEMS = 150000
 MAX_BODY = 2 * 1024 * 1024
 MAX_ITEMS = 2000
 SESSION_TTL = 8 * 3600
-ADMIN_ENABLED = len(ADMIN_PASSWORD) >= 12
+ADMIN_ENABLED = len(ADMIN_PASSWORD) >= 4
 PW_DIGEST = hashlib.sha256(ADMIN_PASSWORD.encode()).digest()
 UA = {'User-Agent': 'hAI.MediaTek/1.0', 'Accept': 'application/json'}
 
@@ -331,13 +331,15 @@ def epg_fetch():
 
 def epg_loop():
   while True:
+    wait = EPG_HOURS * 3600
     try:
       epg_fetch()
       EPG['error'] = ''
     except Exception as e:
       EPG['error'] = type(e).__name__
-      sys.stderr.write('EPG-Fehler: %r\n' % (e,))
-    time.sleep(EPG_HOURS * 3600)
+      wait = 600
+      sys.stderr.write('EPG-Fehler (neuer Versuch in 10 Min): %r\n' % (e,))
+    time.sleep(wait)
 
 
 def epg_search(q):
@@ -531,7 +533,7 @@ class H(BaseHTTPRequestHandler):
     if not path.startswith('/api/admin/'):
       return self.err(404, 'Nicht gefunden')
     if not ADMIN_ENABLED:
-      return self.err(503, 'Admin deaktiviert: ADMIN_PASSWORD (min. 12 Zeichen) setzen')
+      return self.err(503, 'Admin deaktiviert: ADMIN_PASSWORD (min. 4 Zeichen) setzen')
     sub = path[len('/api/admin/'):]
     if method != 'GET' and not self.origin_ok():
       return self.err(403, 'Origin nicht erlaubt')
@@ -667,7 +669,7 @@ class H(BaseHTTPRequestHandler):
 def main():
   init_db()
   if not ADMIN_ENABLED:
-    print('Hinweis: Admin deaktiviert (ADMIN_PASSWORD fehlt oder < 12 Zeichen)', file=sys.stderr)
+    print('Hinweis: Admin deaktiviert (ADMIN_PASSWORD fehlt oder < 4 Zeichen)', file=sys.stderr)
   if not TMDB_KEY:
     print('Hinweis: TMDB_API_KEY fehlt - Suche und Anbieter deaktiviert', file=sys.stderr)
   if EPG_URL:
