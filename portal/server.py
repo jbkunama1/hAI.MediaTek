@@ -287,6 +287,15 @@ def item_from_tmdb(typ, tid, status):
                  'rating': round(d.get('vote_average') or 0, 1), 'status': status})
 
 
+def providers_for(typ, tid):
+  d = tmdb_get('/' + typ + '/' + str(tid) + '/watch/providers', None, 21600)
+  r = (d.get('results') or {}).get(REGION) or {}
+  names = lambda k: [p.get('provider_name', '') for p in (r.get(k) or [])]
+  link = r.get('link', '') if URL_RE.match(r.get('link', '') or '') else ''
+  return {'region': REGION, 'link': link, 'flatrate': names('flatrate'), 'ads': names('ads') + names('free'),
+          'rent': names('rent'), 'buy': names('buy')}
+
+
 # ---------- EPG ----------
 def xt(s):
   m = re.match(r'^([0-9]{14})[ ]*([+-][0-9]{4})?', s or '')
@@ -508,12 +517,53 @@ class H(BaseHTTPRequestHandler):
         raise VErr('id: Zahl erwartet')
       if tid <= 0:
         raise VErr('id: Zahl erwartet')
-      d = tmdb_get('/' + typ + '/' + str(tid) + '/watch/providers', None, 21600)
-      r = (d.get('results') or {}).get(REGION) or {}
-      names = lambda k: [p.get('provider_name', '') for p in (r.get(k) or [])]
-      link = r.get('link', '') if URL_RE.match(r.get('link', '') or '') else ''
-      return self.js(200, {'region': REGION, 'link': link, 'flatrate': names('flatrate'), 'ads': names('ads') + names('free'),
-                           'rent': names('rent'), 'buy': names('buy')})
+      return self.js(200, providers_for(typ, tid))
+    if path == '/api/tmdb/where':
+      typ = qs.get('type', '')
+      if typ not in ('movie', 'tv'):
+        raise VErr('type: movie oder tv')
+      if qs.get('id'):
+        try:
+          tid = int(qs['id'])
+        except ValueError:
+          raise VErr('id: Zahl erwartet')
+        if tid <= 0:
+          raise VErr('id: Zahl erwartet')
+      else:
+        t = qs.get('title', '').strip()[:120]
+        if len(t) < 2:
+          raise VErr('title fehlt')
+        params = {'query': t, 'include_adult': 'false', 'page': '1'}
+        y = qs.get('year', '')
+        if re.match(r'^[0-9]{4}$', y):
+          params['year' if typ == 'movie' else 'first_air_date_year'] = y
+        res = tmdb_get('/search/' + typ, params).get('results', [])
+        if not res and len(params) > 3:
+          params.pop('year', None)
+          params.pop('first_air_date_year', None)
+          res = tmdb_get('/search/' + typ, params).get('results', [])
+        if not res or not isinstance(res[0].get('id'), int):
+          return self.js(200, {'found': False})
+        tid = res[0]['id']
+      d = tmdb_get('/' + typ + '/' + str(tid))
+      info = norm_result(d, typ)
+      if not info:
+        return self.js(200, {'found': False})
+      info['genres'] = [g.get('name', '')[:30] for g in (d.get('genres') or [])][:8]
+      info.update(providers_for(typ, tid))
+      cinema = ''
+      if typ == 'movie':
+        rd = tmdb_get('/movie/' + str(tid) + '/release_dates', None, 21600)
+        dates = []
+        for blk in rd.get('results', []):
+          if blk.get('iso_3166_1') == REGION:
+            for x in blk.get('release_dates', []):
+              if x.get('type') in (2, 3) and re.match(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}', x.get('release_date') or ''):
+                dates.append(x['release_date'][:10])
+        cinema = min(dates) if dates else ''
+      info['cinema'] = cinema
+      info['found'] = True
+      return self.js(200, info)
     q = qs.get('q', '').strip()[:100]
     if not EPG_URL:
       raise UpErr(503, 'EPG ist nicht konfiguriert (EPG_URL fehlt)')
@@ -528,7 +578,7 @@ class H(BaseHTTPRequestHandler):
               'config': {'tmdb': bool(TMDB_KEY), 'epg': bool(EPG_URL), 'epgLoaded': EPG['loaded'], 'region': REGION}}
       c.close()
       return self.js(200, data)
-    if method == 'GET' and path in ('/api/tmdb/search', '/api/tmdb/providers', '/api/epg/search'):
+    if method == 'GET' and path in ('/api/tmdb/search', '/api/tmdb/providers', '/api/tmdb/where', '/api/epg/search'):
       return self.lookup(path)
     if not path.startswith('/api/admin/'):
       return self.err(404, 'Nicht gefunden')
@@ -625,7 +675,7 @@ class H(BaseHTTPRequestHandler):
         cur, b = json.loads(row['data']), self.json_body()
         if not isinstance(b, dict):
           raise VErr('Objekt erwartet')
-        for k in ('status', 'note', 'title', 'type', 'year', 'overview', 'poster'):
+        for k in ('status', 'note', 'title', 'type', 'year', 'overview', 'poster', 'tmdbId', 'genres', 'rating'):
           if k in b:
             cur[k] = b[k]
         cur = v_item(cur)

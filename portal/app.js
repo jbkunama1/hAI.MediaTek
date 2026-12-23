@@ -7,6 +7,7 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==u
 const safeUrl=u=>{try{return new URL(u).protocol==='https:'?u:null}catch(e){return null}};
 const poster=p=>{if(typeof p!=='string'||!p)return null;if(/^[/][A-Za-z0-9_.-]+[.](jpg|jpeg|png|webp)$/i.test(p))return IMG+p;return safeUrl(p)};
 const link=(cls,label,href)=>{const a=el('a',cls,label);a.href=href;a.rel='noopener noreferrer';a.target='_blank';return a};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const jget=async u=>{const r=await fetch(u,{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Fehler '+r.status));return j};
 let csrf=null;
 const api=async(m,u,b)=>{const o={method:m,headers:{'X-CSRF-Token':csrf||''}};if(b!==undefined){o.headers['Content-Type']='application/json';o.body=JSON.stringify(b)}const r=await fetch(u,o);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Fehler '+r.status));return j};
@@ -18,7 +19,7 @@ SG.applySettings(root,S);
 if(S.siteTitle){$('brand').textContent=S.siteTitle;document.title=S.siteTitle}
 if(typeof S.kicker==='string')$('kicker').textContent=S.kicker;
 if(typeof S.lead==='string')$('lead').textContent=S.lead;
-if(csrf){$('admlink').textContent='⚙ Admin (angemeldet)';const nb=$('newbtn');nb.hidden=false;nb.addEventListener('click',()=>editor(null))}
+if(csrf){$('admlink').textContent='⚙ Admin (angemeldet)';const nb=$('newbtn');nb.hidden=false;nb.addEventListener('click',()=>editor(null));const sb=$('syncbtn');sb.hidden=false;sb.addEventListener('click',()=>syncAll(sb))}
 function setTheme(id,persist){const t=themes.find(x=>x.id===id)||themes.find(x=>x.id===S.defaultTheme)||themes[0];if(!t)return;SG.applyTheme(root,t);if(persist){try{localStorage.setItem(KEY,t.id)}catch(e){}}themesEl.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===t.id)))}
 themesEl.hidden=S.themeSwitcher===false;
 for(const t of themes){const b=el('button');b.type='button';b.dataset.t=t.id;b.title=t.label;b.setAttribute('aria-label','Theme '+t.label);b.style.setProperty('--c',SG.swatch(t));b.addEventListener('click',()=>setTheme(t.id,true));themesEl.append(b)}
@@ -35,7 +36,35 @@ typesEl.replaceChildren();for(const [k,l] of [['','Alle Typen'],['movie','Filme'
 function setMode(m){mode=m;renderModes();q.placeholder=PLACE[m];chipsEl.hidden=m!=='coll';typesEl.hidden=m==='epg';go()}
 function note(t){grid.replaceChildren();empty.textContent=t;empty.hidden=false}
 const fmt=s=>new Date(s*1000).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-async function providers(i,box){box.hidden=false;box.replaceChildren(el('small',null,'Lade...'));try{const d=await jget('/api/tmdb/providers?type='+i.type+'&id='+i.tmdbId);box.replaceChildren();let any=false;for(const [l,a] of [['Stream',d.flatrate],['Gratis (Werbung)',d.ads],['Leihen',d.rent],['Kaufen',d.buy]]){if(a&&a.length){any=true;const r=el('div');r.append(el('b',null,l+': '),document.createTextNode(a.join(', ')));box.append(r)}}if(!any)box.append(el('small',null,'Keine Anbieter in '+d.region+' gefunden.'));const u=safeUrl(d.link);if(u)box.append(link(null,'Details bei TMDB / JustWatch',u))}catch(e){box.replaceChildren(el('small',null,e.message))}}
+const qsFor=i=>'type='+i.type+(i.tmdbId?'&id='+i.tmdbId:'&title='+encodeURIComponent(i.title)+(/^[0-9]{4}$/.test(i.year||'')?'&year='+i.year:''));
+const todayS=()=>new Date().toISOString().slice(0,10);
+const fmtD=s=>s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4);
+function whereText(d){const p=[];
+  if(d.cinema){if(d.cinema>todayS())p.push('Kinostart '+fmtD(d.cinema));else if(!(d.flatrate.length||d.rent.length||d.buy.length||d.ads.length)&&(Date.now()-new Date(d.cinema))/864e5<=100)p.push('Aktuell im Kino (seit '+fmtD(d.cinema)+')')}
+  if(d.flatrate.length)p.push('Stream: '+d.flatrate.join(', '));
+  if(d.ads.length)p.push('Gratis: '+d.ads.join(', '));
+  if(d.rent.length)p.push('Leihen: '+d.rent.join(', '));
+  if(d.buy.length)p.push('Kaufen: '+d.buy.join(', '));
+  return p.join(' | ')}
+async function adopt(i,d,txt){const body={tmdbId:d.tmdbId,rating:d.rating,genres:d.genres||[]};
+  if(!i.poster&&d.poster)body.poster=d.poster;
+  if(!i.year&&d.year)body.year=d.year;
+  if(!i.overview&&d.overview)body.overview=d.overview;
+  if(txt)body.note=txt.slice(0,200);
+  await api('PUT','/api/admin/items/'+encodeURIComponent(i.id),body);Object.assign(i,body)}
+async function where(i,box){box.hidden=false;box.replaceChildren(el('small',null,'Suche...'));
+  try{const d=await jget('/api/tmdb/where?'+qsFor(i));box.replaceChildren();
+    if(!d.found){box.append(el('small',null,'Bei TMDB nicht gefunden.'));return}
+    box.append(el('div',null,'Treffer: '+d.title+(d.year?' ('+d.year+')':'')));
+    const txt=whereText(d);const l=el('div');l.append(el('b',null,'Läuft: '),document.createTextNode(txt||('aktuell kein Stream/Kino in '+d.region+' gefunden')));box.append(l);
+    const u=safeUrl(d.link);if(u)box.append(link(null,'Details bei TMDB / JustWatch',u));
+    if(csrf&&i.id){const a=el('a','abtn p','Übernehmen (Notiz, Poster, Infos)');a.href='#';a.addEventListener('click',async e=>{e.preventDefault();a.textContent='...';try{await adopt(i,d,txt);a.textContent='✓ Übernommen';setTimeout(go,900)}catch(x){a.textContent=x.message}});box.append(a)}
+  }catch(e){box.replaceChildren(el('small',null,e.message))}}
+async function syncAll(btn){if(!confirm('Alle Einträge mit TMDB abgleichen? Notiz, Poster und Infos werden ergänzt (ca. 2 Sekunden pro Titel).'))return;btn.disabled=true;let n=0,ok=0;
+  for(const i of items.slice()){n++;btn.textContent='Abgleich '+n+'/'+items.length+'...';
+    try{const d=await jget('/api/tmdb/where?'+qsFor(i));if(d.found&&!(i.year&&d.year&&i.year!==d.year)){await adopt(i,d,whereText(d));ok++}}catch(e){if(/Zu viele|nicht konfiguriert/.test(e.message)){if(/nicht konfiguriert/.test(e.message)){alert(e.message);break}await sleep(30000)}}
+    await sleep(1600)}
+  btn.disabled=false;btn.textContent='Alle mit TMDB abgleichen ('+ok+' von '+items.length+' aktualisiert)';stats();go()}
 async function add(i,a){a.textContent='...';try{const j=await api('POST','/api/admin/items',{type:i.type,tmdbId:i.tmdbId,status:'want'});items.unshift(j.item);a.textContent='✓ Gemerkt';stats()}catch(e){a.textContent=e.message}}
 function editor(i){const box=$('editor');box.replaceChildren();box.hidden=false;
   const f=el('form','glass panel2');f.append(el('h2',null,i?'Eintrag bearbeiten':'Neuer Eintrag'));
@@ -66,7 +95,7 @@ function card(i,n,fromSearch){
   b.append(meta,el('p',null,(i.overview||'').slice(0,160)));
   if(i.note&&!fromSearch)b.append(el('p',null,'📝 '+i.note));
   const prov=el('div','prov');prov.hidden=true;const bt=el('div','btns');
-  if(i.tmdbId){const w=el('a',null,'Wo schauen?');w.href='#';w.addEventListener('click',e=>{e.preventDefault();providers(i,prov)});bt.append(w)}
+  const w=el('a',null,'🔎 Wo läuft es?');w.href='#';w.addEventListener('click',e=>{e.preventDefault();where(i,prov)});bt.append(w);
   const ep=el('a',null,'📺 EPG');ep.href='#';ep.addEventListener('click',e=>{e.preventDefault();q.value=i.title;setMode('epg')});bt.append(ep);
   if(fromSearch&&csrf&&!items.some(x=>x.tmdbId===i.tmdbId&&x.type===i.type)){const a=el('a','p','+ Merken');a.href='#';a.addEventListener('click',e=>{e.preventDefault();add(i,a)});bt.append(a)}
   if(csrf&&!fromSearch){const ed=el('a',null,'✎ Bearbeiten');ed.href='#';ed.addEventListener('click',e=>{e.preventDefault();editor(i)});
